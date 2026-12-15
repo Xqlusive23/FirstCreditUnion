@@ -51,7 +51,12 @@ export async function getSession(): Promise<SessionUser | null> {
     return null;
   }
   try {
-    const user = await getPublicUserById(payload.sub);
+    let user = await getPublicUserById(payload.sub);
+    if (user?.status === "pending" || user?.status === "frozen" || user?.status === "banned") {
+      // Status changes (approval/unfreeze) may land on another instance first.
+      const { getPublicUserByIdFresh } = await import("@/lib/store");
+      user = await getPublicUserByIdFresh(payload.sub);
+    }
     if (!user) {
       await clearSession();
       return null;

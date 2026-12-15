@@ -39,19 +39,25 @@ import type {
 let writeChain: Promise<unknown> = Promise.resolve();
 let cache: BankStore | null = null;
 let hydrate: Promise<void> | null = null;
+let cacheAt = 0;
 let dirty = false;
 let persistBlocked = false;
 
-function withLock<T>(fn: () => T): Promise<T> {
+const CACHE_TTL_MS =
+  process.env.VERCEL || process.env.BLOB_READ_WRITE_TOKEN
+    ? 10_000
+    : Number.POSITIVE_INFINITY;
+
+function withLock<T>(fn: () => T | Promise<T>): Promise<T> {
   const run = writeChain.then(async () => {
-    // Keep the in-memory cache for the life of this process.
-    // Clearing on every call re-fetched Blob on each login/page load and
-    // exhausted Hobby operation limits.
+    // Keep the in-memory cache for the life of this process, but refresh
+    // periodically on serverless/blob deployments so approvals propagate.
     await hydrateStore();
-    const result = fn();
+    const result = await fn();
     if (cache && dirty && !persistBlocked) {
       await savePersistedJson(JSON.stringify(cache, null, 2));
       dirty = false;
+      cacheAt = Date.now();
     }
     return result;
   });
@@ -488,8 +494,10 @@ function seedStore(): BankStore {
   };
 }
 
-async function hydrateStore() {
-  if (cache) return;
+async function hydrateStore(options?: { force?: boolean }) {
+  const force = options?.force === true;
+  const fresh = cache && !force && Date.now() - cacheAt < CACHE_TTL_MS;
+  if (fresh) return;
   if (!hydrate) {
     hydrate = (async () => {
       try {
@@ -501,6 +509,7 @@ async function hydrateStore() {
               (account) => account.name === "Everyday Checking",
             );
             cache = normalizeStore(parsed);
+            cacheAt = Date.now();
             if (renamedChecking) dirty = true;
           } catch {
             throw new Error(
@@ -511,11 +520,15 @@ async function hydrateStore() {
           return;
         }
         if (loaded.status === "unavailable") {
+          if (cache) {
+            cacheAt = Date.now();
+            return;
+          }
           const onVercel = Boolean(process.env.VERCEL);
           const hasBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
           if (onVercel && !hasBlob) {
             throw new Error(
-              "The membership ledger is not connected. In the Vercel project, open Storage → Blob, copy the token into BLOB_READ_WRITE_TOKEN, and redeploy.",
+              "The membership ledger is not connected. In the Vercel project, open Storage ?+' Blob, copy the token into BLOB_READ_WRITE_TOKEN, and redeploy.",
             );
           }
           throw new Error(
@@ -523,17 +536,19 @@ async function hydrateStore() {
           );
         }
         cache = seedStore();
+        cacheAt = Date.now();
         persistBlocked = false;
         dirty = true;
       } catch (error) {
         hydrate = null;
         throw error;
       }
-    })();
+    })().finally(() => {
+      hydrate = null;
+    });
   }
   await hydrate;
 }
-
 function readStore(): BankStore {
   if (!cache) throw new Error("Bank store is not ready.");
   return cache;
@@ -594,7 +609,19 @@ export function getStore() {
 }
 
 export function getPublicUserById(id: string) {
-  return withLock(() => {
+  return withLock(async () => {
+    let user = readStore().users.find((item) => item.id === id);
+    if (!user) {
+      await hydrateStore({ force: true });
+      user = readStore().users.find((item) => item.id === id);
+    }
+    return user ? publicUser(user) : null;
+  });
+}
+
+export function getPublicUserByIdFresh(id: string) {
+  return withLock(async () => {
+    await hydrateStore({ force: true });
     const user = readStore().users.find((item) => item.id === id);
     return user ? publicUser(user) : null;
   });

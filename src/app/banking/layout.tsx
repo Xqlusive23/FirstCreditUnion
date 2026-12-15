@@ -20,18 +20,19 @@ export default async function BankingLayout({
 }) {
   const session = await requireSession("member");
   if (!session) redirect("/login");
-  if (session.status === "banned") {
-    await clearSession();
-    redirect("/login?banned=1");
-  }
-  if (session.status === "pending") {
-    await clearSession();
-    redirect("/login?pending=1");
-  }
   const [banking, settings] = await Promise.all([
     getMemberBanking(session.id),
     getSettings(),
   ]);
+  const status = banking?.user.status ?? session.status;
+  if (status === "banned") {
+    await clearSession();
+    redirect("/login?banned=1");
+  }
+  if (status === "pending") {
+    await clearSession();
+    redirect("/login?pending=1");
+  }
   const requestedChatKey = extractSmartsuppKey(
     process.env.NEXT_PUBLIC_SMARTSUPP_KEY || settings.smartsuppKey || "",
   );

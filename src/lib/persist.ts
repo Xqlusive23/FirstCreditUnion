@@ -107,27 +107,33 @@ async function loadFromBlob(token: string): Promise<PersistedLoad> {
 }
 
 export async function loadPersistedJson(): Promise<PersistedLoad> {
+  const token = blobToken();
   const local = readLocal();
-  if (local) {
-    return { status: "loaded", json: local, durable: hasDurableDisk() };
+
+  // On durable hosts (local disk / Railway volume) the local file is the source of truth.
+  if (local && hasDurableDisk()) {
+    return { status: "loaded", json: local, durable: true };
   }
 
-  const token = blobToken();
+  // On serverless (Vercel) prefer Blob so other instances' writes are visible.
   if (token) {
     const fromBlob = await loadFromBlob(token);
     if (fromBlob.status === "loaded") return fromBlob;
+    if (local) return { status: "loaded", json: local, durable: false };
     if (hasDurableDisk()) return { status: "missing" };
     return fromBlob;
   }
 
+  if (local) {
+    return { status: "loaded", json: local, durable: hasDurableDisk() };
+  }
   if (hasDurableDisk()) return { status: "missing" };
-  // Vercel serverless disk is ephemeral — without Blob the ledger cannot open.
+  // Vercel serverless disk is ephemeral ? without Blob the ledger cannot open.
   console.error(
     "Membership ledger unavailable: set BLOB_READ_WRITE_TOKEN on Vercel, or host on Railway with DATA_DIR.",
   );
   return { status: "unavailable" };
 }
-
 export async function savePersistedJson(json: string) {
   writeLocal(json);
 

@@ -25,6 +25,7 @@ import {
   adminDeleteMemberAction,
   adminUpdateActivityAction,
   adminVoidActivityAction,
+  adminDeleteActivityAction,
   adminLoanStatusAction,
   adminOpenAccountAction,
   adminRemoveContactAction,
@@ -1249,8 +1250,10 @@ export function ActivityEditForm({
 }) {
   const [state, action] = useActionState(adminUpdateActivityAction, null);
   const [voidState, voidAction] = useActionState(adminVoidActivityAction, null);
+  const [deleteState, deleteAction] = useActionState(adminDeleteActivityAction, null);
   useToastResult(state);
   useToastResult(voidState);
+  useToastResult(deleteState);
 
   return (
     <article className="rounded-2xl border bg-white p-4 shadow-sm">
@@ -1343,14 +1346,24 @@ export function ActivityEditForm({
           Save activity
         </FormButton>
       </form>
-      <form action={voidAction} className="mt-2">
-        <input type="hidden" name="userId" value={userId} />
-        <input type="hidden" name="transactionId" value={transaction.id} />
-        <StatusBanner error={voidState?.error} />
-        <FormButton variant="outline" className="h-9">
-          Void posting
-        </FormButton>
-      </form>
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        <form action={voidAction}>
+          <input type="hidden" name="userId" value={userId} />
+          <input type="hidden" name="transactionId" value={transaction.id} />
+          <StatusBanner error={voidState?.error} />
+          <FormButton variant="outline" className="h-9">
+            Void posting
+          </FormButton>
+        </form>
+        <form action={deleteAction}>
+          <input type="hidden" name="userId" value={userId} />
+          <input type="hidden" name="transactionId" value={transaction.id} />
+          <StatusBanner error={deleteState?.error} />
+          <FormButton variant="outline" className="h-9 border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800">
+            Delete transaction
+          </FormButton>
+        </form>
+      </div>
     </article>
   );
 }

@@ -31,6 +31,7 @@ import {
   updateTransaction,
   updateTransferStatus,
   voidTransaction,
+  deleteTransaction,
 } from "@/lib/store";
 import type {
   AccountStatus,
@@ -772,6 +773,29 @@ export async function adminVoidActivityAction(
   revalidatePath("/admin");
   revalidatePath(`/admin/members/${userId}`);
   return { ok: true, message: "Activity voided." };
+}
+
+export async function adminDeleteActivityAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { session, error } = await requireAdmin();
+  if (!session) return { ok: false, error: error ?? "Operations access required." };
+  const userId = String(formData.get("userId") ?? "");
+  try {
+    await deleteTransaction(String(formData.get("transactionId") ?? ""));
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Could not delete that activity.",
+    };
+  }
+  revalidatePath("/admin");
+  revalidatePath(`/admin/members/${userId}`);
+  revalidatePath("/banking");
+  revalidatePath("/banking/activity");
+  revalidatePath("/banking/accounts");
+  return { ok: true, message: "Transaction deleted." };
 }
 
 export async function adminQuickMemberAction(

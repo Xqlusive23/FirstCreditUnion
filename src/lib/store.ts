@@ -1650,6 +1650,28 @@ export function voidTransaction(transactionId: string, createdBy: string) {
   });
 }
 
+export function deleteTransaction(transactionId: string) {
+  return withLock(() => {
+    const store = readStore();
+    const index = store.transactions.findIndex((row) => row.id === transactionId);
+    if (index === -1) throw new Error("Activity not found.");
+    const [item] = store.transactions.splice(index, 1);
+    const account = store.accounts.find((row) => row.id === item.accountId);
+    if (account) {
+      account.balanceCents -= item.amountCents;
+    }
+    store.notifications = store.notifications.filter(
+      (notification) => notification.transactionId !== item.id,
+    );
+    for (const transfer of store.transfers) {
+      if (transfer.debitTransactionId === item.id) transfer.debitTransactionId = null;
+      if (transfer.creditTransactionId === item.id) transfer.creditTransactionId = null;
+    }
+    writeStore(store);
+    return item;
+  });
+}
+
 export function applyForLoan(input: {
   userId: string;
   type: LoanType;

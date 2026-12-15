@@ -19,7 +19,11 @@ export default async function ReceiptPage({
     getMemberBanking(session.id),
     getSettings(),
   ]);
-  if (!banking) redirect("/login");
+  if (!banking) {
+    return (
+      <div className="p-6 text-sm text-white">Your account record is temporarily unavailable. Please refresh.</div>
+    );
+  }
   const transfer = banking.transfers.find((item) => item.id === id);
   if (!transfer) notFound();
   const fromAccount = banking.accounts.find(

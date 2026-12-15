@@ -18,7 +18,11 @@ export default async function ProfilePage() {
     getMemberBanking(session.id),
     getSettings(),
   ]);
-  if (!banking) redirect("/login");
+  if (!banking) {
+    return (
+      <div className="p-6 text-sm text-white">Your account record is temporarily unavailable. Please refresh.</div>
+    );
+  }
   const initials = `${banking.user.firstName[0] ?? ""}${banking.user.lastName[0] ?? ""}`;
   const openedAt = banking.accounts
     .map((account) => account.openedAt)

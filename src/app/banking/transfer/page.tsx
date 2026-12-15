@@ -10,7 +10,11 @@ export default async function TransferPage() {
   const session = await requireSession("member");
   if (!session) redirect("/login");
   const banking = await getMemberBanking(session.id);
-  if (!banking) redirect("/login");
+  if (!banking) {
+    return (
+      <div className="p-6 text-sm text-white">Your account record is temporarily unavailable. Please refresh.</div>
+    );
+  }
 
   return (
     <BankingScreen

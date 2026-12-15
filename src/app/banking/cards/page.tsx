@@ -9,7 +9,11 @@ export default async function CardsPage() {
   const session = await requireSession("member");
   if (!session) redirect("/login");
   const banking = await getMemberBanking(session.id);
-  if (!banking) redirect("/login");
+  if (!banking) {
+    return (
+      <div className="p-6 text-sm text-white">Your account record is temporarily unavailable. Please refresh.</div>
+    );
+  }
   const accountsById = new Map(banking.accounts.map((account) => [account.id, account]));
   const cards = banking.cards.filter((card) => card.status !== "closed");
 

@@ -16,7 +16,11 @@ export default async function AccountDetailPage({
   if (!session) redirect("/login");
   const { accountId } = await params;
   const banking = await getMemberBanking(session.id);
-  if (!banking) redirect("/login");
+  if (!banking) {
+    return (
+      <div className="p-6 text-sm text-white">Your account record is temporarily unavailable. Please refresh.</div>
+    );
+  }
   const account = banking.accounts.find((item) => item.id === accountId);
   if (!account) notFound();
   const transactions = banking.transactions.filter(

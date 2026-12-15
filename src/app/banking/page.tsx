@@ -15,7 +15,11 @@ export default async function BankingHomePage() {
   const session = await requireSession("member");
   if (!session) redirect("/login");
   const banking = await getMemberBanking(session.id);
-  if (!banking) redirect("/login");
+  if (!banking) {
+    return (
+      <div className="p-6 text-sm text-white">Your account record is temporarily unavailable. Please refresh.</div>
+    );
+  }
   const initials = `${session.firstName[0] ?? ""}${session.lastName[0] ?? ""}`;
   const recent = banking.transactions.slice(0, 5);
   const credit = buildCreditSnapshot({

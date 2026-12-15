@@ -729,40 +729,7 @@ export function getMemberDetail(userId: string) {
 }
 
 export function getMemberBanking(userId: string) {
-  return withLock(async () => {
-    const first = await (async () => {
-      const store = readStore();
-      const user = store.users.find((item) => item.id === userId);
-      return user ? user.id : null;
-    })();
-    if (!first) {
-      await hydrateStore({ force: true });
-    }
-    const store = readStore();
-    const user = store.users.find((item) => item.id === userId);
-    if (!user) return null;
-    const accounts = store.accounts.filter((account) => account.userId === user.id);
-    const accountIds = new Set(accounts.map((account) => account.id));
-    const transactions = store.transactions
-      .filter((item) => accountIds.has(item.accountId))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    return {
-      user: publicUser(user),
-      accounts,
-      cards: store.cards
-        .filter((card) => card.userId === user.id)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-      transactions: transactions.map((item) => ({ ...item })),
-      transfers: store.transfers
-        .filter((item) => item.userId === user.id)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-      loans: store.loans
-        .filter((item) => item.userId === user.id)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-      notifications: notificationsForUser(store, user.id),
-      totalCents: accounts.reduce((sum, account) => sum + account.balanceCents, 0),
-    };
-  });
+  return getMemberBankingFresh(userId);
 }
 
 export function getMemberBankingFresh(userId: string) {

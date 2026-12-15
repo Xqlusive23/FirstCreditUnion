@@ -21,10 +21,16 @@ export default async function BankingLayout({
 }) {
   const session = await requireSession("member");
   if (!session) redirect("/login");
-  const [banking, settings] = await Promise.all([
-    getMemberBankingFresh(session.id),
-    getSettings(),
-  ]);
+  let banking = null as Awaited<ReturnType<typeof getMemberBankingFresh>>;
+  let settings = null as Awaited<ReturnType<typeof getSettings>> | null;
+  try {
+    [banking, settings] = await Promise.all([
+      getMemberBankingFresh(session.id),
+      getSettings(),
+    ]);
+  } catch (error) {
+    console.error("Banking layout load failed", error);
+  }
   const status = banking?.user.status;
   if (status === "banned") {
     await clearSession();
@@ -34,12 +40,9 @@ export default async function BankingLayout({
     await clearSession();
     redirect("/login?pending=1");
   }
-  if (!banking) {
-    // Don't destroy a valid session on transient ledger/store misses.
-    redirect("/login?reason=idle");
-  }
+  const safeSettings = settings ?? { smartsuppKey: "" } as Awaited<ReturnType<typeof getSettings>>;
   const requestedChatKey = extractSmartsuppKey(
-    process.env.NEXT_PUBLIC_SMARTSUPP_KEY || settings.smartsuppKey || "",
+    process.env.NEXT_PUBLIC_SMARTSUPP_KEY || safeSettings.smartsuppKey || "",
   );
   const chatKey =
     requestedChatKey && (await smartsuppWidgetExists(requestedChatKey))

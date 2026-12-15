@@ -9,9 +9,10 @@ import { memberDisplayName, photoSrc } from "@/lib/money";
 import { buildMemberInbox } from "@/lib/member-inbox";
 import { extractSmartsuppKey, smartsuppWidgetExists } from "@/lib/smartsupp";
 import { t } from "@/lib/i18n";
-import { getMemberBanking, getSettings } from "@/lib/store";
+import { getMemberBankingFresh, getSettings } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export default async function BankingLayout({
   children,
@@ -21,7 +22,7 @@ export default async function BankingLayout({
   const session = await requireSession("member");
   if (!session) redirect("/login");
   const [banking, settings] = await Promise.all([
-    getMemberBanking(session.id),
+    getMemberBankingFresh(session.id),
     getSettings(),
   ]);
   const status = banking?.user.status ?? session.status;

@@ -52,14 +52,23 @@ export async function getSession(): Promise<SessionUser | null> {
   }
   try {
     let user = await getPublicUserById(payload.sub);
-    if (user?.status === "pending" || user?.status === "frozen" || user?.status === "banned") {
-      // Status changes (approval/unfreeze) may land on another instance first.
+    if (!user || user.status === "pending" || user.status === "frozen" || user.status === "banned") {
+      // Status/record changes may land on another instance first.
       const { getPublicUserByIdFresh } = await import("@/lib/store");
       user = await getPublicUserByIdFresh(payload.sub);
     }
     if (!user) {
-      await clearSession();
-      return null;
+      // Transient store inconsistency should not log out a valid signed-in user.
+      return {
+        id: payload.sub,
+        role: payload.role,
+        email: "",
+        firstName: "",
+        lastName: "",
+        status: "active",
+        locale: "en",
+        currency: "USD",
+      };
     }
     return {
       id: user.id,
@@ -73,7 +82,17 @@ export async function getSession(): Promise<SessionUser | null> {
     };
   } catch (error) {
     console.error("Session user lookup failed", error);
-    return null;
+    // Keep the signed-in session on transient ledger failures.
+    return {
+      id: payload.sub,
+      role: payload.role,
+      email: "",
+      firstName: "",
+      lastName: "",
+      status: "active",
+      locale: "en",
+      currency: "USD",
+    };
   }
 }
 

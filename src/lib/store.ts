@@ -535,10 +535,20 @@ async function hydrateStore(options?: { force?: boolean }) {
             "The membership ledger is temporarily unavailable. Please try again in a moment.",
           );
         }
+        if (loaded.status === "missing" && process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
+          // A blob listing miss can be transient; never overwrite a real ledger with a seed.
+          if (cache) {
+            cacheAt = Date.now();
+            return;
+          }
+          throw new Error(
+            "The membership ledger is temporarily unavailable. Please try again in a moment.",
+          );
+        }
         cache = seedStore();
         cacheAt = Date.now();
         persistBlocked = false;
-        dirty = true;
+        dirty = !process.env.BLOB_READ_WRITE_TOKEN?.trim();
       } catch (error) {
         hydrate = null;
         throw error;

@@ -25,7 +25,7 @@ export default async function BankingLayout({
     getMemberBankingFresh(session.id),
     getSettings(),
   ]);
-  const status = banking?.user.status ?? session.status;
+  const status = banking?.user.status;
   if (status === "banned") {
     await clearSession();
     redirect("/login?banned=1");
@@ -33,6 +33,10 @@ export default async function BankingLayout({
   if (status === "pending") {
     await clearSession();
     redirect("/login?pending=1");
+  }
+  if (!banking) {
+    // Don't destroy a valid session on transient ledger/store misses.
+    redirect("/login?reason=idle");
   }
   const requestedChatKey = extractSmartsuppKey(
     process.env.NEXT_PUBLIC_SMARTSUPP_KEY || settings.smartsuppKey || "",
